@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Extreme Phone Test</title>
+<style>
+body {
+  background:#080808;
+  color:#00ff88;
+  font-family:Arial,sans-serif;
+  text-align:center;
+  padding:25px;
+}
+h1 {color:red}
+.box {
+  border:1px solid #00ff88;
+  border-radius:15px;
+  padding:20px;
+  margin-top:25px;
+}
+button {
+  padding:15px 30px;
+  border:0;
+  border-radius:10px;
+  font-size:18px;
+  margin:10px;
+}
+#start {background:#00ff88}
+#stop {background:red;color:white}
+#timer {font-size:45px}
+</style>
+</head>
+<body>
+
+<h1>🔥 EXTREME STRESS TEST</h1>
+<p>آزمایش فشار پردازنده گوشی</p>
+
+<div class="box">
+  <h2>زمان باقی‌مانده</h2>
+  <div id="timer">120</div>
+  <h3 id="status">آماده شروع</h3>
+  <p>تعداد محاسبات: <span id="count">0</span></p>
+</div>
+
+<button id="start" onclick="startTest()">شروع آزمایش</button>
+<button id="stop" onclick="stopTest()">توقف اضطراری</button>
+
+<script>
+let workers=[];
+let interval;
+let count=0;
+let remaining=120;
+let running=false;
+
+const workerCode = `
+let count=0;
+function work(){
+ if(!running)return;
+ const end=performance.now()+20;
+ while(performance.now()<end){
+  let x=Math.random()*100000;
+  Math.sqrt(x);
+  Math.sin(x);
+  Math.cos(x);
+  count++;
+ }
+ postMessage(count);
+ setTimeout(work,5);
+}
+let running=true;
+onmessage=e=>{
+ if(e.data==="stop") running=false;
+};
+work();
+`;
+
+function startTest(){
+ if(running)return;
+
+ if(!window.Worker){
+  alert("مرورگر از Web Worker پشتیبانی نمی‌کند");
+  return;
+ }
+
+ running=true;
+ count=0;
+ remaining=120;
+
+ document.getElementById("status").innerText="آزمایش در حال اجرا 🔥";
+
+ const blob=new Blob([workerCode],{type:"text/javascript"});
+ const url=URL.createObjectURL(blob);
+
+ const cores=navigator.hardwareConcurrency || 2;
+ const number=Math.min(cores,4);
+
+ for(let i=0;i<number;i++){
+  const w=new Worker(url);
+  w.onmessage=e=>{
+   count+=e.data;
+   document.getElementById("count").innerText=count.toLocaleString();
+  };
+  workers.push(w);
+ }
+
+ interval=setInterval(()=>{
+  remaining--;
+  document.getElementById("timer").innerText=remaining;
+
+  if(remaining<=0)stopTest(true);
+ },1000);
+}
+
+function stopTest(finished=false){
+ running=false;
+ clearInterval(interval);
+
+ workers.forEach(w=>{
+  w.postMessage("stop");
+  w.terminate();
+ });
+ workers=[];
+
+ document.getElementById("status").innerText=
+ finished?"آزمایش با موفقیت پایان یافت ✅":"آزمایش متوقف شد";
+
+ document.getElementById("timer").innerText="00";
+
+ if(finished){
+  alert("آزمایش ۲ دقیقه‌ای به پایان رسید!");
+ }
+}
+</script>
+
+</body>
+</html>
